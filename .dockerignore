@@ -4,4 +4,9 @@
 Dockerfile
 docker-compose.yml
 migrations
+database.sql
+insert.sql
+screenshots
+LICENSE
 *.md
+
