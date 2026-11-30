@@ -1,5 +1,6 @@
 # Run the whole app with:   docker compose up
-# Then open:                http://localhost:8080
+# Then open:                http://localhost:8080        (the website)
+#                           http://localhost:8025        (Mailpit: emails the site has sent)
 # Stop with Ctrl+C, or:     docker compose down
 # Reset the database:       docker compose down -v   (deletes all bookings and accounts)
 
@@ -18,6 +19,8 @@ services:
     depends_on:
       db:
         condition: service_healthy   # wait until the database is ready before starting
+      mailpit:
+        condition: service_started
 
   db:
     image: mariadb:11.4      # same database family XAMPP uses
@@ -35,6 +38,12 @@ services:
       retries: 20
     # No "ports:" on purpose: only the web container can reach the database,
     # so it never clashes with XAMPP's MySQL on port 3306.
+
+  mailpit:
+    image: axllent/mailpit   # catches every email the site sends; nothing reaches real inboxes
+    ports:
+      - "8025:8025"          # web page for reading the caught emails
+    # Port 1025 (where PHP sends the emails) stays private between the containers
 
 volumes:
   db_data:
