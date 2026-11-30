@@ -3,6 +3,8 @@ FROM php:8.3-apache
 
 RUN docker-php-ext-install mysqli
 
+RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini"
+
 # Email: install msmtp, a tiny mail sender, and tell PHP's mail() to hand every email to the
 # Mailpit container (see docker-compose.yml). Mailpit catches them so you can read them at
 # http://localhost:8025 - nothing is ever sent to a real inbox.
