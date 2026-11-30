@@ -64,7 +64,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $username = trim($_POST['username'] ?? '');
     // NOT trimmed: signup stores the password exactly as typed, so login must compare it exactly too
     $password = $_POST['password'] ?? '';
+   
     $ip = $_SERVER['REMOTE_ADDR'] ?? 'unknown';
+    // On Render, every request arrives through Cloudflare, so REMOTE_ADDR is the server itself (::1).
+    // Cloudflare puts the visitor's real IP in CF-Connecting-IP and rejects requests that try to fake it.
+    // Only trust it where TRUST_CF_CONNECTING_IP=true is set (on Render), never locally.
+    if (getenv('TRUST_CF_CONNECTING_IP') === 'true') {
+        $cf_ip = $_SERVER['HTTP_CF_CONNECTING_IP'] ?? '';
+        if (filter_var($cf_ip, FILTER_VALIDATE_IP)) {
+            $ip = $cf_ip;
+        }
+    }
 
     $wait = lockout_minutes($dbconnect, $username, $ip);
     if ($wait > 0) {
