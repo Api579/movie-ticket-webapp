@@ -21,5 +21,14 @@ set_exception_handler(function (Throwable $e) {
     echo "<p>Sorry, something went wrong. Please try again later.</p>";
 });
 
-$dbconnect = new mysqli($servername, $username, $password, $dbname, $dbport);
+// Hosted databases (e.g. TiDB Cloud) require an encrypted TLS connection: set DB_SSL=true.
+// Locally (XAMPP/MAMP/Docker) leave DB_SSL unset and it connects without TLS as before.
+$dbconnect = mysqli_init();
+$flags = 0;
+if (getenv('DB_SSL') === 'true') {
+    // Verify the server's certificate against the system's trusted certificate authorities
+    $dbconnect->ssl_set(null, null, '/etc/ssl/certs/ca-certificates.crt', null, null);
+    $flags = MYSQLI_CLIENT_SSL;
+}
+$dbconnect->real_connect($servername, $username, $password, $dbname, $dbport, null, $flags);
 $dbconnect->set_charset('utf8mb4');
