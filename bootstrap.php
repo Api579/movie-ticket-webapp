@@ -3,7 +3,7 @@
 // One place for: session settings, database, CSRF, and small shared helpers.
 
 // True when the site is being served over HTTPS
-$is_https = !empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off';
+$is_https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') || getenv('FORCE_HTTPS') === 'true';
 
 session_set_cookie_params([
     'httponly' => true,      // JavaScript can't read the session cookie (limits damage from XSS)
