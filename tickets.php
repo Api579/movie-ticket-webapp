@@ -47,7 +47,7 @@ require 'header.php';
         <h2 class="tickets-title"><?= e($movie['movie_name']) ?></h2>
         <div class="tickets-info">
           <span>Genre: <?= e($movie['genre']) ?></span>
-          <span>Runtime: <?= e($movie['runtime']) ?></span>
+          <span>Runtime: <?= e(format_runtime($movie['runtime_minutes'])) ?></span>
           <span>Rating: <?= e($movie['rating']) ?></span>
         </div>
       </div>

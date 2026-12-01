@@ -1,6 +1,6 @@
 use lume;
 
-insert into movies (movie_name, synopsis, main_cast, language, release_date, genre, runtime, rating, poster_path) 
+insert into movies (movie_name, synopsis, main_cast, language, release_date, genre, runtime_minutes, rating, poster_path) 
 values
 (
     'The Conjuring: Last Rites',
@@ -9,7 +9,7 @@ values
     'English',
     '2025-09-05',
     'Horror/Thriller',
-    '2 hr 15 mins',
+    135,  -- 2 hr 15 mins
     'NC-16',
     'media/conjuring_poster.jpg'
 ),
@@ -20,7 +20,7 @@ values
     'English',
     '2025-07-10',
     'Action/Adventure',
-    '2 hr 9 mins',
+    129,  -- 2 hr 9 mins
     'PG-13',
     'media/superman_poster.jpg'
 ),
@@ -31,7 +31,7 @@ values
     'English',
     '2025-08-07',
     'Horror/Thriller',
-    '2 hr 8 mins',
+    128,  -- 2 hr 8 mins
     'M18',
     'media/weapons_poster.jpg'
 ),
@@ -42,7 +42,7 @@ values
     'English',
     '2025-07-24',
     'Action/Science Fiction',
-    '1 hr 55 mins',
+    115,  -- 1 hr 55 mins
     'PG',
     'media/fantastic4_poster.jpg'
 ),
@@ -53,7 +53,7 @@ values
     'English',
     '2025-10-30',
     'Horror/Thriller',
-    '1 hr 14 mins',
+    74,  -- 1 hr 14 mins
     'PG-13',
     'media/goodboy_poster.jpg'
 ),
@@ -64,7 +64,7 @@ values
     'English',
     '2025-10-09',
     'Action/Science Fiction',
-    '1 hr 59 mins',
+    119,  -- 1 hr 59 mins
     'PG',
     'media/tronares_poster.jpg'
 ),
@@ -75,7 +75,7 @@ values
     'English',
     '2025-11-27',
     'Family/Animation',
-    '1 hr 30 mins',
+    90,  -- 1 hr 30 mins
     'PG',
     'media/zootopia_poster.jpg'
 );

@@ -8,7 +8,7 @@ if (current_member_id() !== null) {
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_require();
 
-    $email = trim($_POST['email'] ?? '');
+    $email = strtolower(trim($_POST['email'] ?? ''));   // stored lower-case: one account per email
     $username = trim($_POST['username'] ?? '');
     $password = $_POST['password'] ?? '';
     $passwordConfirm = $_POST['passwordConfirm'] ?? '';

@@ -95,27 +95,32 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $main_cast   = optional_field('main_cast');
                 $language    = optional_field('language');
                 $genre       = optional_field('genre');
-                $runtime     = optional_field('runtime');
+                $runtime_text = field('runtime_minutes');
+                $runtime     = $runtime_text === '' ? null : (int)$runtime_text;   // NULL = not known yet
+                if ($runtime !== null && ($runtime < 1 || $runtime > 600 || !ctype_digit($runtime_text))) {
+                    flash('error', 'Runtime must be a whole number of minutes between 1 and 600.');
+                    break;
+                }
                 $rating      = optional_field('rating');
                 $poster_path = optional_field('poster_path');
 
                 if ($action === 'movie_add') {
                     $statement = $dbconnect->prepare(
                         "INSERT INTO movies
-                         (movie_name, synopsis, main_cast, `language`, release_date, genre, runtime, rating, poster_path)
+                         (movie_name, synopsis, main_cast, `language`, release_date, genre, runtime_minutes, rating, poster_path)
                          VALUES (?,?,?,?,?,?,?,?,?)"
                     );
-                    $statement->bind_param("sssssssss", $movie_name, $synopsis, $main_cast, $language,
+                    $statement->bind_param("ssssssiss", $movie_name, $synopsis, $main_cast, $language,
                                            $release, $genre, $runtime, $rating, $poster_path);
                     $statement->execute();
                     flash('success', "Movie \"$movie_name\" added.");
                 } else {
                     $statement = $dbconnect->prepare(
                         "UPDATE movies SET movie_name=?, synopsis=?, main_cast=?, `language`=?, release_date=?,
-                                genre=?, runtime=?, rating=?, poster_path=?
+                                genre=?, runtime_minutes=?, rating=?, poster_path=?
                          WHERE moviesid=?"
                     );
-                    $statement->bind_param("sssssssssi", $movie_name, $synopsis, $main_cast, $language,
+                    $statement->bind_param("ssssssissi", $movie_name, $synopsis, $main_cast, $language,
                                            $release, $genre, $runtime, $rating, $poster_path, $id);
                     $statement->execute();
                     flash('success', "Movie \"$movie_name\" updated.");
@@ -152,7 +157,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $back = $action === 'member_update' ? "admin.php?edit_member=$id#members" : 'admin.php#members';
 
                 $username = field('username');
-                $email    = field('email');
+                $email    = strtolower(field('email'));   // stored lower-case: one account per email
                 $password = $_POST['password'] ?? '';   // never trimmed
                 $is_admin = isset($_POST['is_admin']) ? 1 : 0;
                 $email_param = $email !== '' ? $email : null;
@@ -318,7 +323,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         // Turn the database errors we expect into friendly messages; anything else is a real bug,
         // so let dbconnect.php log it and show the generic error page.
         $friendly = [
-            1062 => 'That username is already taken.',
+            1062 => duplicate_message($e->getMessage()),
             1451 => "This can't be deleted because other records (such as booking history) still refer to it.",
             1452 => 'The selected movie or hall does not exist.',
         ];
@@ -328,6 +333,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         flash('error', $friendly[$e->getCode()]);
     }
     redirect($back);
+}
+
+// 1062 = duplicate entry. The message names the unique key that was hit, e.g.
+// "Duplicate entry 'x' for key 'uniq_members_email'" (TiDB adds the table: 'members.uniq_members_email').
+function duplicate_message(string $error): string
+{
+    preg_match("/for key '(?:\\w+\\.)?(\\w+)'/", $error, $match);
+    return match ($match[1] ?? '') {
+        'uniq_members_email' => 'That email address is already used by another account.',
+        'uniq_hall_slot'     => 'That hall already has a showtime starting at that date and time.',
+        default              => 'That username is already taken.',
+    };
 }
 
 function flash_after_execute(mysqli_stmt $statement, string $success_message): void
@@ -357,7 +374,7 @@ $member_editing   = find_by_id($dbconnect, "SELECT membersid, username, email, i
 $showtime_editing = find_by_id($dbconnect, "SELECT * FROM showtimes WHERE showtimeid=?", 'edit_showtime');
 
 /* ---------- lists (fixed SQL, no user input) ---------- */
-$movie_list  = $dbconnect->query("SELECT moviesid, movie_name, release_date, genre, runtime, rating, is_hidden FROM movies ORDER BY moviesid")->fetch_all(MYSQLI_ASSOC);
+$movie_list  = $dbconnect->query("SELECT moviesid, movie_name, release_date, genre, runtime_minutes, rating, is_hidden FROM movies ORDER BY moviesid")->fetch_all(MYSQLI_ASSOC);
 $member_list = $dbconnect->query("SELECT membersid, username, email, is_admin FROM members ORDER BY membersid")->fetch_all(MYSQLI_ASSOC);
 $all_movies  = $dbconnect->query("SELECT moviesid, movie_name, is_hidden FROM movies ORDER BY movie_name")->fetch_all(MYSQLI_ASSOC);
 $all_halls   = $dbconnect->query("SELECT hallsid, hall_name FROM halls ORDER BY hallsid")->fetch_all(MYSQLI_ASSOC);
@@ -373,6 +390,16 @@ $showtime_list = $dbconnect->query(
      GROUP BY s.showtimeid, s.show_date, s.show_time, s.is_hidden, m.movie_name, h.hall_name, s.hall_id
      ORDER BY s.show_date, s.show_time"
 )->fetch_all(MYSQLI_ASSOC);
+
+/* ---------- reports (from the report_* views in database.sql) ---------- */
+$report_movies    = $dbconnect->query("SELECT * FROM report_movie_sales ORDER BY revenue DESC, movie_name")->fetch_all(MYSQLI_ASSOC);
+$report_halls     = $dbconnect->query("SELECT * FROM report_hall_occupancy ORDER BY hallsid")->fetch_all(MYSQLI_ASSOC);
+$report_customers = $dbconnect->query("SELECT * FROM report_customer_spend ORDER BY total_spent DESC, username LIMIT 10")->fetch_all(MYSQLI_ASSOC);
+$report_totals = ['tickets' => 0, 'revenue' => 0.0];
+foreach ($report_movies as $r) {
+    $report_totals['tickets'] += (int)$r['tickets_sold'];
+    $report_totals['revenue'] += (float)$r['revenue'];
+}
 
 // Value for a form field: the record being edited, or empty for the "Add" form
 function val(?array $row, string $key): string
@@ -410,7 +437,7 @@ require 'header.php';
           </div>
           <div class="admin-row">
             <label>Release Date <input type="date" name="release_date" required value="<?= val($movie_editing, 'release_date') ?>"></label>
-            <label>Runtime (e.g., 2 hr 15 mins) <input name="runtime" value="<?= val($movie_editing, 'runtime') ?>"></label>
+            <label>Runtime (minutes, e.g., 135) <input type="number" name="runtime_minutes" min="1" max="600" step="1" value="<?= val($movie_editing, 'runtime_minutes') ?>"></label>
           </div>
           <div class="admin-row">
             <label>Rating (e.g., PG-13, NC-16, M18) <input name="rating" value="<?= val($movie_editing, 'rating') ?>"></label>
@@ -439,7 +466,7 @@ require 'header.php';
                     <td><?= e($m['movie_name']) ?><?= $m['is_hidden'] ? ' <span class="status status-past">Hidden</span>' : '' ?></td>
                     <td><?= $m['release_date'] ? date('j M Y', strtotime($m['release_date'])) : 'TBA' ?></td>
                     <td><?= e($m['genre']) ?></td>
-                    <td><?= e($m['runtime']) ?></td>
+                    <td><?= e(format_runtime($m['runtime_minutes'])) ?></td>
                     <td><?= e($m['rating']) ?></td>
                     <td>
                       <a class="btn edit-btn" href="admin.php?edit_movie=<?= (int)$m['moviesid'] ?>#movies">Edit</a>
@@ -622,6 +649,80 @@ require 'header.php';
         <?php endif; ?>
       </div>
     </div>
+  </section>
+
+  <!-- ===================== REPORTS ===================== -->
+  <section id="reports">
+    <h2>Reports</h2>
+    <p>
+      <strong><?= (int)$report_totals['tickets'] ?></strong> tickets sold,
+      <strong>$<?= number_format($report_totals['revenue'], 2) ?></strong> revenue (confirmed bookings only).
+    </p>
+
+    <h3>Sales by Movie</h3>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Movie</th><th>Showtimes</th><th>Tickets Sold</th><th>Revenue</th><th>Cancelled Orders</th></tr>
+        </thead>
+        <tbody>
+          <?php foreach ($report_movies as $r): ?>
+            <tr>
+              <td><?= e($r['movie_name']) ?><?= $r['is_hidden'] ? ' <span class="status status-past">Hidden</span>' : '' ?></td>
+              <td><?= (int)$r['showtimes'] ?></td>
+              <td><?= (int)$r['tickets_sold'] ?></td>
+              <td>$<?= number_format((float)$r['revenue'], 2) ?></td>
+              <td><?= (int)$r['cancelled_orders'] ?></td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Hall Occupancy</h3>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr><th>Hall</th><th>Seats</th><th>Showtimes</th><th>Seats Booked</th><th>Occupancy</th></tr>
+        </thead>
+        <tbody>
+          <?php foreach ($report_halls as $r):
+              $capacity = (int)$r['seat_count'] * (int)$r['showtimes']; ?>
+            <tr>
+              <td><?= e($r['hall_name']) ?></td>
+              <td><?= (int)$r['seat_count'] ?></td>
+              <td><?= (int)$r['showtimes'] ?></td>
+              <td><?= (int)$r['seats_booked'] ?></td>
+              <td><?= $capacity > 0 ? number_format(100 * (int)$r['seats_booked'] / $capacity, 1) . '%' : '–' ?></td>
+            </tr>
+          <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Top Customers</h3>
+    <?php if (!$report_customers): ?>
+      <p>No bookings yet.</p>
+    <?php else: ?>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr><th>Username</th><th>Bookings</th><th>Cancelled</th><th>Tickets</th><th>Total Spent</th></tr>
+          </thead>
+          <tbody>
+            <?php foreach ($report_customers as $r): ?>
+              <tr>
+                <td><?= e($r['username']) ?></td>
+                <td><?= (int)$r['confirmed_orders'] ?></td>
+                <td><?= (int)$r['cancelled_orders'] ?></td>
+                <td><?= (int)$r['tickets'] ?></td>
+                <td>$<?= number_format((float)$r['total_spent'], 2) ?></td>
+              </tr>
+            <?php endforeach; ?>
+          </tbody>
+        </table>
+      </div>
+    <?php endif; ?>
   </section>
 </div>
 <?php require 'footer.php'; ?>
