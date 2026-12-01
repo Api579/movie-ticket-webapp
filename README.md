@@ -123,7 +123,7 @@ Back up first (phpMyAdmin > Export). Each migration lists queries at the top tha
 
 **Project done by:**
 
-Apichart Yapakdee ( apichart001@e.ntu.edu.sg)
+Apichart Yapakdee 
 
-Krystal Goh Yu Xin( kgoh050@e.ntu.edu.sg)
+Krystal Goh Yu Xin
 
