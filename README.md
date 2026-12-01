@@ -39,8 +39,10 @@ Full-stack web application using classic stack (HTML/CSS/Javascript/PHP/MySQL) f
   - manages movies and showtimes (with booked/capacity counts)
   - hide movies/showtimes from the site while keeping their booking history
   - manages user accounts and admin access
+  - reports: sales by movie, hall occupancy, top customers (from `report_*` views in the database)
 - Security: prepared statements, CSRF tokens on every form, server-side validation and pricing,
-  database-enforced "one booking per seat", hashed passwords,
+  database-enforced "one booking per seat", one account per email and no clashing showtimes,
+  CHECK constraints on quantities and amounts, hashed passwords,
   login lockout after repeated wrong passwords, secure cookies under HTTPS
 
 ## Project structure
@@ -91,6 +93,12 @@ movie-ticket-webapp/
 
 - Stop: `Ctrl+C`, or `docker compose down`
 - Reset everything (deletes all accounts and bookings): `docker compose down -v`
+- Keep your data but apply a new migration instead (example for 004):
+  ```
+  docker compose exec -T db mariadb -uroot -plume_dev_password lume < migrations/004_constraints_and_reports.sql
+  ```
+  `database.sql` only runs the first time the database volume is created, so an existing volume
+  needs the migration (or a reset).
 
 ## Run with XAMPP / MAMP
 
@@ -104,7 +112,10 @@ movie-ticket-webapp/
    ```
 
 **Upgrading an existing database?** Run the files in `migrations/` in order (each one once).
-Back up first (phpMyAdmin > Export).
+Back up first (phpMyAdmin > Export). Each migration lists queries at the top that find data it would reject.
+
+> **TiDB:** CHECK constraints are only enforced after `SET GLOBAL tidb_enable_check_constraint = ON;`.
+> Run that before `database.sql` or migration 004. If your plan doesn't allow it, everything else still works.
 
 > **Notes:** `dbconnect.php` contains default local credentials: root user, empty password. Do not use these values or commit real credentials, in production deployment — set the `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASS` and `DB_NAME` environment variables instead. The password in `docker-compose.yml` is for local development only.
 >

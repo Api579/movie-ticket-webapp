@@ -26,6 +26,25 @@ function e(?string $value): string
     return htmlspecialchars($value ?? '', ENT_QUOTES, 'UTF-8');
 }
 
+// 135 -> "2 hr 15 mins". movies.runtime_minutes is a number so it can be sorted and used for end times.
+function format_runtime(int|string|null $minutes): string
+{
+    $minutes = (int)$minutes;
+    if ($minutes <= 0) {
+        return 'N/A';
+    }
+    $hours = intdiv($minutes, 60);
+    $rest  = $minutes % 60;
+    $parts = [];
+    if ($hours > 0) {
+        $parts[] = "$hours hr";
+    }
+    if ($rest > 0) {
+        $parts[] = $rest . ($rest === 1 ? ' min' : ' mins');
+    }
+    return implode(' ', $parts);
+}
+
 function redirect(string $url): never
 {
     header('Location: ' . $url);
